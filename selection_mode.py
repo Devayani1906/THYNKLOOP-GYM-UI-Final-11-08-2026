@@ -427,9 +427,23 @@ class SelectionMode(QWidget):
         return tabs
 
     def create_ctrl_btn(self, text):
+        """Small transparent +/- control used on the slider rows.
+
+        The stylesheet is applied unconditionally (regardless of whether
+        an icon is found) so the button never falls back to the default
+        Qt/OS button chrome — previously the stylesheet was only set in
+        the text-fallback branch, so whenever the plus/minus icon loaded
+        successfully the button kept its default chrome, showing up as
+        an unwanted white rectangular padding around the icon.
+        """
         button = QPushButton()
         button.setFixedSize(30, 30)
         button.setCursor(Qt.PointingHandCursor)
+        button.setStyleSheet(
+            "QPushButton { background-color: transparent; border: none; border-radius: 15px; padding: 0px; }"
+            "QPushButton:hover { background-color: rgba(0, 0, 0, 0.15); }"
+            "QPushButton:pressed { background-color: rgba(0, 0, 0, 0.25); }"
+        )
         icon = QIcon(os.path.join(self.assets_path, 'plus_icon.svg' if text == "+" else 'minus_icon.svg'))
         if not icon.isNull():
             button.setIcon(icon)
@@ -437,7 +451,6 @@ class SelectionMode(QWidget):
         else:
             button.setText(text)
             button.setFont(QFont('Segoe UI', 14, QFont.Bold))
-            button.setStyleSheet("QPushButton { background-color: transparent; border: none; border-radius: 15px; padding: 6px; } QPushButton:hover { background-color: rgba(0, 0, 0, 0.15); } QPushButton:pressed { background-color: rgba(0, 0, 0, 0.25); }")
         return button
 
     def select_set_type(self, set_type):
@@ -528,17 +541,55 @@ class SelectionMode(QWidget):
                 num_sets=self.num_sets_value,
             )
         else:
-            from standard_training import StandardTraining
-            self.training_screen = StandardTraining(
-                user=self.user,
-                mode_name=self.mode_name,
-                weight=self.weight_value,
-                time_duration=self.time_value,
-                weight_range=self.weight_range_value,
-                set_type=self.set_type,
-                reps=self.reps_per_set_value,
-                num_sets=self.num_sets_value,
-            )
+            # Open the appropriate training screen for the selected mode.
+            # Keep StandardTraining as the fallback and add specific
+            # wrappers for Eccentric, Elastic and Iso Kinetic.
+            if self.mode_name == "Eccentric":
+                from eccentric_session import EccentricTrainingSession
+                self.training_screen = EccentricTrainingSession(
+                    user=self.user,
+                    mode_name=self.mode_name,
+                    weight=self.weight_value,
+                    time_duration=self.time_value,
+                    reps=self.reps_per_set_value,
+                    num_sets=self.num_sets_value,
+                )
+            elif self.mode_name == "Elastic":
+                from elastic_training import ElasticTraining
+                self.training_screen = ElasticTraining(
+                    user=self.user,
+                    mode_name=self.mode_name,
+                    weight=self.weight_value,
+                    time_duration=self.time_value,
+                    weight_range=self.weight_range_value,
+                    set_type=self.set_type,
+                    reps=self.reps_per_set_value,
+                    num_sets=self.num_sets_value,
+                )
+            elif self.mode_name == "Iso Kinetic":
+                from isokinetic_training import IsoKineticTraining
+                self.training_screen = IsoKineticTraining(
+                    user=self.user,
+                    mode_name=self.mode_name,
+                    weight=self.weight_value,
+                    time_duration=self.time_value,
+                    weight_range=self.weight_range_value,
+                    set_type=self.set_type,
+                    reps=self.reps_per_set_value,
+                    num_sets=self.num_sets_value,
+                )
+            else:
+                from standard_training import StandardTraining
+                self.training_screen = StandardTraining(
+                    user=self.user,
+                    mode_name=self.mode_name,
+                    weight=self.weight_value,
+                    time_duration=self.time_value,
+                    weight_range=self.weight_range_value,
+                    set_type=self.set_type,
+                    reps=self.reps_per_set_value,
+                    num_sets=self.num_sets_value,
+                )
             self.training_screen.parent_window = self
             self.training_screen.show()
             self.hide()
@@ -546,15 +597,29 @@ class SelectionMode(QWidget):
     def switch_mode(self, mode):
         print(f"[INFO] Switching to mode: {mode}")
 
+        if mode == self.mode_name:
+            return
+
         if self.app_manager:
-            self.app_manager.go_selection(mode)
+            if mode == "Eccentric":
+                # Eccentric has its own dedicated landing page — bypass the
+                # generic SelectionMode screen entirely.
+                self.app_manager.go_eccentric()
+            else:
+                self.app_manager.go_selection(mode)
         else:
-            self.selection_window = SelectionMode(
-                mode_name=mode,
-                user=self.user,
-            )
-            self.selection_window.show()
-            self.close()
+            if mode == "Eccentric":
+                from eccentric_training import EccentricTraining
+                self.eccentric_window = EccentricTraining(user=self.user, mode_name=mode)
+                self.eccentric_window.show()
+                self.close()
+            else:
+                self.selection_window = SelectionMode(
+                    mode_name=mode,
+                    user=self.user,
+                )
+                self.selection_window.show()
+                self.close()
 
     def go_back(self):
         if hasattr(self, 'timer') and self.timer.isActive():

@@ -12,6 +12,11 @@ from firebase_auth import save_workout
 
 
 class StandardTraining(QWidget):
+    # Allowed manual weight adjustment range (kg) for the +/- controls
+    # (used on the pre-Start configuration screen only).
+    WEIGHT_MIN = 15
+    WEIGHT_MAX = 50
+
     def __init__(self, app_manager=None, user=None, mode_name="Standard", weight=50,
                  time_duration=40, set_type='down', reps=8, num_sets=3, weight_range=5,
                  up_set_enabled=None, down_set_enabled=None):
@@ -252,17 +257,23 @@ class StandardTraining(QWidget):
         lay = QVBoxLayout(card)
         lay.setContentsMargins(10, 7, 10, 7)
         lay.setSpacing(1)
-        for text, sz in [("Weight", 9), ("🏋", 20)]:
+        for text, sz in [("Weight", 9), ("🏋", 18)]:
             lbl = QLabel(text)
             lbl.setFont(QFont('Segoe UI', sz, QFont.Bold))
             lbl.setStyleSheet("color:#FFF;background:transparent;")
             lbl.setAlignment(Qt.AlignCenter)
             lay.addWidget(lbl)
+
+        # Active session: weight is a read-only display only. The +/-
+        # adjustment controls belong to the pre-Start configuration /
+        # selection screen and must not appear during the active
+        # workout session.
         self.weight_label = QLabel(f"{self.weight} kg")
-        self.weight_label.setFont(QFont('Segoe UI', 18, QFont.Bold))
+        self.weight_label.setFont(QFont('Segoe UI', 16, QFont.Bold))
         self.weight_label.setStyleSheet("color:#FFF;background:transparent;")
         self.weight_label.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.weight_label)
+
         return card
 
     # ─────────────────────── Button helpers ───────────────────────

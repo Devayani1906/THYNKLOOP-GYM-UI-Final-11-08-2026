@@ -186,12 +186,23 @@ class TrainingMode(QWidget):
 
         if self.app_manager:
             self.app_manager.user = self.user
-            self.app_manager.go_selection(mode_name)
+            if mode_name == "Eccentric":
+                # Eccentric has its own dedicated landing page — bypass the
+                # generic SelectionMode screen entirely.
+                self.app_manager.go_eccentric()
+            else:
+                self.app_manager.go_selection(mode_name)
         else:
-            from selection_mode import SelectionMode
-            self.selection_window = SelectionMode(user=self.user, mode_name=mode_name)
-            self.selection_window.show()
-            self.hide()
+            if mode_name == "Eccentric":
+                from eccentric_training import EccentricTraining
+                self.eccentric_window = EccentricTraining(user=self.user, mode_name=mode_name)
+                self.eccentric_window.show()
+                self.hide()
+            else:
+                from selection_mode import SelectionMode
+                self.selection_window = SelectionMode(user=self.user, mode_name=mode_name)
+                self.selection_window.show()
+                self.hide()
 
     def go_back(self):
         if hasattr(self, 'timer') and self.timer.isActive():

@@ -8,6 +8,7 @@ os.environ.pop("WAYLAND_DISPLAY", None)
 
 
 import sys
+import importlib.util
 
 from PyQt5.QtWidgets import QApplication, QMainWindow, QStackedWidget
 from PyQt5.QtCore import Qt
@@ -67,6 +68,43 @@ class AppManager(QMainWindow):
         self.stacked_widget.setCurrentWidget(page)
         print(f"[INFO] Switched to page: {page_name}")
 
+    # ── Explicit, cache-proof loader for EccentricTraining ─────────────────────
+    def _load_eccentric_training_class(self):
+        """
+        Load EccentricTraining directly from the eccentric_training.py file
+        that sits next to app.py. This bypasses sys.path resolution order
+        and any stale __pycache__ bytecode, guaranteeing app.py always uses
+        the exact same implementation you get when running:
+
+            python eccentric_training.py
+        """
+        module_dir = os.path.dirname(os.path.abspath(__file__))
+        module_path = os.path.join(module_dir, "eccentric_training.py")
+
+        spec = importlib.util.spec_from_file_location("eccentric_training", module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        return module.EccentricTraining
+
+    # ── Explicit, cache-proof loader for EccentricTrainingSession ──────────────
+    def _load_eccentric_session_class(self):
+        """
+        Load EccentricTrainingSession directly from eccentric_session.py,
+        the same way _load_eccentric_training_class() loads the config
+        page. Keeps the actual Eccentric workout-session page decoupled
+        from stale bytecode / import ordering, and guarantees app.py
+        always uses the latest eccentric_session.py source.
+        """
+        module_dir = os.path.dirname(os.path.abspath(__file__))
+        module_path = os.path.join(module_dir, "eccentric_session.py")
+
+        spec = importlib.util.spec_from_file_location("eccentric_session", module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        return module.EccentricTrainingSession
+
     def create_page(self, page_name, **kwargs):
         if page_name == "home":
             from main import HomeScreen
@@ -98,25 +136,64 @@ class AppManager(QMainWindow):
                 )
             )
 
-        elif page_name == "training_session":
-            from standard_training import StandardTraining
-            current_user = kwargs.get("user", self.user)
+        elif page_name == "eccentric":
+            # Eccentric mode has its own dedicated landing/configuration
+            # page (this is the direct replacement for SelectionMode when
+            # mode == "Eccentric"). Always loaded from the exact
+            # eccentric_training.py source file.
+            EccentricTraining = self._load_eccentric_training_class()
             self.add_page(
-                "training_session",
-                StandardTraining(
-                    app_manager   = self,
-                    user          = current_user,
-                    mode_name     = kwargs.get("mode_name",     "Standard"),
-                    weight        = kwargs.get("weight",        50),
-                    time_duration = kwargs.get("time_duration", 40),
-                    set_type      = kwargs.get("set_type",      "down"),
-                    reps          = kwargs.get("reps",          8),
-                    weight_range  = kwargs.get("weight_range",  5),
-                    num_sets      = kwargs.get("num_sets",      3),
-                    up_set_enabled   = kwargs.get("up_set_enabled",   None),
-                    down_set_enabled = kwargs.get("down_set_enabled", None),
+                "eccentric",
+                EccentricTraining(
+                    app_manager=self,
+                    user=self.user,
+                    mode_name="Eccentric",
                 )
             )
+
+        elif page_name == "training_session":
+            # Create a training session page appropriate for the selected mode.
+            mode = kwargs.get("mode_name", "Standard")
+            current_user = kwargs.get("user", self.user)
+
+            if mode == "Eccentric":
+                # Use the dedicated Eccentric workout-session page — a
+                # separate class from the Eccentric config/landing page,
+                # mirroring how Standard's SelectionMode -> StandardTraining
+                # flow works. No rep/set workout logic yet, just the
+                # session structure (timer, Stop, Save & Exit).
+                EccentricTrainingSession = self._load_eccentric_session_class()
+                self.add_page(
+                    "training_session",
+                    EccentricTrainingSession(
+                        app_manager   = self,
+                        user          = current_user,
+                        mode_name     = mode,
+                        weight        = kwargs.get("weight",        15),
+                        time_duration = kwargs.get("time_duration", 5),
+                        reps          = kwargs.get("reps",          8),
+                        num_sets      = kwargs.get("num_sets",      3),
+                    )
+                )
+            else:
+                # Fallback: StandardTraining for other modes (unchanged behavior)
+                from standard_training import StandardTraining
+                self.add_page(
+                    "training_session",
+                    StandardTraining(
+                        app_manager   = self,
+                        user          = current_user,
+                        mode_name     = mode,
+                        weight        = kwargs.get("weight",        50),
+                        time_duration = kwargs.get("time_duration", 40),
+                        set_type      = kwargs.get("set_type",      "down"),
+                        reps          = kwargs.get("reps",          8),
+                        weight_range  = kwargs.get("weight_range",  5),
+                        num_sets      = kwargs.get("num_sets",      3),
+                        up_set_enabled   = kwargs.get("up_set_enabled",   None),
+                        down_set_enabled = kwargs.get("down_set_enabled", None),
+                    )
+                )
 
         elif page_name == "login":
             from login_screen import LoginScreen
@@ -269,10 +346,24 @@ class AppManager(QMainWindow):
         """
         Called by SelectionMode tab buttons — rebuilds the page fresh
         each time so the correct mode_name is always used.
+
+        NOTE: "Eccentric" no longer routes through here — it has its own
+        dedicated landing page. See go_eccentric().
         """
         if "selection" in self.pages:
             self.remove_page("selection")
         self.show_page("selection", mode_name=mode_name)
+
+    def go_eccentric(self):
+        """
+        Direct navigation to the Eccentric landing page, backed by
+        eccentric_training.py -> EccentricTraining. Rebuilt fresh each
+        time (same pattern as go_selection) so it always reflects the
+        latest eccentric_training.py source.
+        """
+        if "eccentric" in self.pages:
+            self.remove_page("eccentric")
+        self.show_page("eccentric")
 
     def go_login(self):
         if "login" in self.pages:

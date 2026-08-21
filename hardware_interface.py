@@ -187,10 +187,19 @@ class HardwareInterface:
         
         try:
             packet = bytearray([0x02, 0x0B])
+            # Concentric force
             packet.extend(concentric_force.to_bytes(2, 'little'))
+            # Eccentric force
             packet.extend(eccentric_force.to_bytes(2, 'little'))
+            # Stiffness, vibration, SSR
             packet.extend([0, 0, 0, 255])
-            packet.append(sum(packet[0:10]) % 256)
+            # XOR checksum: Byte 1 through Byte 9
+            checksum = 0
+            for byte in packet[1:10]:
+                checksum ^= byte
+
+            packet.append(checksum)
+             # End byte
             packet.append(0x03)
             
             self.serial_port.write(packet)
