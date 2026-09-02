@@ -530,6 +530,17 @@ class SelectionMode(QWidget):
         if hasattr(self, 'timer') and self.timer.isActive():
             self.timer.stop()
 
+        if self.mode_name == "Elastic":
+            if self.app_manager:
+                self.app_manager.go_elastic()
+            else:
+                from elastic_training import ElasticTraining
+                self.training_screen = ElasticTraining(user=self.user, mode_name=self.mode_name)
+                self.training_screen.parent_window = self
+                self.training_screen.show()
+                self.hide()
+            return
+
         if self.app_manager:
             self.app_manager.start_workout(
                 mode_name=self.mode_name,
@@ -551,18 +562,6 @@ class SelectionMode(QWidget):
                     mode_name=self.mode_name,
                     weight=self.weight_value,
                     time_duration=self.time_value,
-                    reps=self.reps_per_set_value,
-                    num_sets=self.num_sets_value,
-                )
-            elif self.mode_name == "Elastic":
-                from elastic_training import ElasticTraining
-                self.training_screen = ElasticTraining(
-                    user=self.user,
-                    mode_name=self.mode_name,
-                    weight=self.weight_value,
-                    time_duration=self.time_value,
-                    weight_range=self.weight_range_value,
-                    set_type=self.set_type,
                     reps=self.reps_per_set_value,
                     num_sets=self.num_sets_value,
                 )
@@ -602,9 +601,9 @@ class SelectionMode(QWidget):
 
         if self.app_manager:
             if mode == "Eccentric":
-                # Eccentric has its own dedicated landing page — bypass the
-                # generic SelectionMode screen entirely.
                 self.app_manager.go_eccentric()
+            elif mode == "Elastic":
+                self.app_manager.go_elastic()
             else:
                 self.app_manager.go_selection(mode)
         else:
@@ -612,6 +611,11 @@ class SelectionMode(QWidget):
                 from eccentric_training import EccentricTraining
                 self.eccentric_window = EccentricTraining(user=self.user, mode_name=mode)
                 self.eccentric_window.show()
+                self.close()
+            elif mode == "Elastic":
+                from elastic_training import ElasticTraining
+                self.elastic_window = ElasticTraining(user=self.user, mode_name=mode)
+                self.elastic_window.show()
                 self.close()
             else:
                 self.selection_window = SelectionMode(

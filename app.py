@@ -51,6 +51,9 @@ class AppManager(QMainWindow):
         print(f"[INFO] Page '{page_name}' added to stack")
 
     def show_page(self, page_name, **kwargs):
+        if page_name in {"elastic", "eccentric", "training_session"} and page_name in self.pages:
+            self.remove_page(page_name)
+
         if page_name not in self.pages:
             self.create_page(page_name, **kwargs)
 
@@ -105,6 +108,26 @@ class AppManager(QMainWindow):
 
         return module.EccentricTrainingSession
 
+    def _load_elastic_training_class(self):
+        module_dir = os.path.dirname(os.path.abspath(__file__))
+        module_path = os.path.join(module_dir, "elastic_training.py")
+
+        spec = importlib.util.spec_from_file_location("elastic_training", module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        return module.ElasticTraining
+
+    def _load_elastic_session_class(self):
+        module_dir = os.path.dirname(os.path.abspath(__file__))
+        module_path = os.path.join(module_dir, "elastic_session.py")
+
+        spec = importlib.util.spec_from_file_location("elastic_session", module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        return module.ElasticTrainingSession
+
     def create_page(self, page_name, **kwargs):
         if page_name == "home":
             from main import HomeScreen
@@ -137,10 +160,6 @@ class AppManager(QMainWindow):
             )
 
         elif page_name == "eccentric":
-            # Eccentric mode has its own dedicated landing/configuration
-            # page (this is the direct replacement for SelectionMode when
-            # mode == "Eccentric"). Always loaded from the exact
-            # eccentric_training.py source file.
             EccentricTraining = self._load_eccentric_training_class()
             self.add_page(
                 "eccentric",
@@ -151,17 +170,22 @@ class AppManager(QMainWindow):
                 )
             )
 
+        elif page_name == "elastic":
+            ElasticTraining = self._load_elastic_training_class()
+            self.add_page(
+                "elastic",
+                ElasticTraining(
+                    app_manager=self,
+                    user=self.user,
+                    mode_name="Elastic",
+                )
+            )
+
         elif page_name == "training_session":
-            # Create a training session page appropriate for the selected mode.
             mode = kwargs.get("mode_name", "Standard")
             current_user = kwargs.get("user", self.user)
 
             if mode == "Eccentric":
-                # Use the dedicated Eccentric workout-session page — a
-                # separate class from the Eccentric config/landing page,
-                # mirroring how Standard's SelectionMode -> StandardTraining
-                # flow works. No rep/set workout logic yet, just the
-                # session structure (timer, Stop, Save & Exit).
                 EccentricTrainingSession = self._load_eccentric_session_class()
                 self.add_page(
                     "training_session",
@@ -175,8 +199,23 @@ class AppManager(QMainWindow):
                         num_sets      = kwargs.get("num_sets",      3),
                     )
                 )
+            elif mode == "Elastic":
+                ElasticTrainingSession = self._load_elastic_session_class()
+                self.add_page(
+                    "training_session",
+                    ElasticTrainingSession(
+                        app_manager=self,
+                        user=current_user,
+                        mode_name=mode,
+                        start_weight=kwargs.get("weight", 5),
+                        end_weight=kwargs.get("end_weight", kwargs.get("weight", 5)),
+                        interval_size_mm=kwargs.get("interval_size_mm", 500.0),
+                        total_stages=kwargs.get("total_stages", max(1, kwargs.get("num_sets", 1))),
+                        time_duration=kwargs.get("time_duration", 5),
+                        reps=kwargs.get("reps", 10),
+                    )
+                )
             else:
-                # Fallback: StandardTraining for other modes (unchanged behavior)
                 from standard_training import StandardTraining
                 self.add_page(
                     "training_session",
@@ -338,6 +377,9 @@ class AppManager(QMainWindow):
         self.show_page("dashboard", mode_name="Standard")
 
     def go_training(self):
+        for stale_name in ["training_session", "elastic", "eccentric", "selection"]:
+            if stale_name in self.pages:
+                self.remove_page(stale_name)
         if "training" in self.pages:
             self.remove_page("training")
         self.show_page("training")
@@ -347,8 +389,8 @@ class AppManager(QMainWindow):
         Called by SelectionMode tab buttons — rebuilds the page fresh
         each time so the correct mode_name is always used.
 
-        NOTE: "Eccentric" no longer routes through here — it has its own
-        dedicated landing page. See go_eccentric().
+        NOTE: "Eccentric" and "Elastic" no longer route through here —
+        they each have their own dedicated landing page.
         """
         if "selection" in self.pages:
             self.remove_page("selection")
@@ -357,13 +399,19 @@ class AppManager(QMainWindow):
     def go_eccentric(self):
         """
         Direct navigation to the Eccentric landing page, backed by
-        eccentric_training.py -> EccentricTraining. Rebuilt fresh each
-        time (same pattern as go_selection) so it always reflects the
-        latest eccentric_training.py source.
+        eccentric_training.py -> EccentricTraining.
         """
-        if "eccentric" in self.pages:
-            self.remove_page("eccentric")
+        for stale_name in ["training_session", "elastic", "eccentric"]:
+            if stale_name in self.pages:
+                self.remove_page(stale_name)
         self.show_page("eccentric")
+
+    def go_elastic(self):
+        """Direct navigation to the Elastic landing page."""
+        for stale_name in ["training_session", "elastic", "eccentric"]:
+            if stale_name in self.pages:
+                self.remove_page(stale_name)
+        self.show_page("elastic")
 
     def go_login(self):
         if "login" in self.pages:

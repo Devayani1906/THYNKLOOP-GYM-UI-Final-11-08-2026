@@ -436,12 +436,19 @@ class EccentricTraining(QWidget):
         if self.app_manager:
             if mode == "Eccentric":
                 self.app_manager.go_eccentric()
+            elif mode == "Elastic":
+                self.app_manager.go_elastic()
             else:
                 self.app_manager.go_selection(mode)
         else:
             if mode == "Eccentric":
                 self.eccentric_window = EccentricTraining(user=self.user, mode_name=mode)
                 self.eccentric_window.show()
+                self.close()
+            elif mode == "Elastic":
+                from elastic_training import ElasticTraining
+                self.elastic_window = ElasticTraining(user=self.user, mode_name=mode)
+                self.elastic_window.show()
                 self.close()
             else:
                 from selection_mode import SelectionMode
