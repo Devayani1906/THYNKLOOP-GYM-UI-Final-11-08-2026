@@ -197,11 +197,12 @@ class EccentricHardware:
     # MOTOR PACKET
     # ========================================================
 
-    def build_packet(self, pull_kg):
-
-        pull_n, return_n, return_kg = (
-            self.forces(pull_kg)
-        )
+    def build_packet(self, pull_kg, return_kg=None):
+        if return_kg is None:
+            pull_n, return_n, return_kg = self.forces(pull_kg)
+        else:
+            pull_n = self.kg_to_n(pull_kg)
+            return_n = self.kg_to_n(return_kg)
 
         ssr = self.ssr_for(return_kg)
 
@@ -269,7 +270,8 @@ class EccentricHardware:
 
     def send_motor_command(
         self,
-        pull_kg=None
+        pull_kg=None,
+        return_kg=None
     ):
 
         pull_kg = (
@@ -296,7 +298,8 @@ class EccentricHardware:
                 return_kg,
                 ssr
             ) = self.build_packet(
-                pull_kg
+                pull_kg,
+                return_kg
             )
 
             written = self.serial_port.write(
@@ -623,9 +626,18 @@ class EccentricHardware:
             f"{sets} sets"
         )
 
-        self.send_motor_command(
-            self.current_weight
+        # 5 kg is the post-STOP reset/default state.
+        # For 5 kg, keep both pull and return at 5 kg.
+        # Normal Eccentric ratio remains unchanged for 10 kg and above.
+        if self.starting_weight == STOP_RESET_W:
+            self.send_motor_command(
+            self.current_weight,
+            STOP_RESET_W
         )
+        else:
+            self.send_motor_command(
+            self.current_weight
+            )
 
 
     # ========================================================
@@ -730,6 +742,7 @@ class EccentricHardware:
         self.slow_return_active = False
 
         return self.send_motor_command(
+            STOP_RESET_W,
             STOP_RESET_W
         )
 

@@ -47,12 +47,16 @@ def _uid_to_num(uid_bytes):
 
 def _read_id_no_block(r):
     """Single non-blocking scan attempt. Returns uid string or None."""
-    status, _ = r.Request(r.PICC_REQIDL)
+    status, _ = r.MFRC522_Request(r.PICC_REQIDL)
+
     if status != r.MI_OK:
         return None
-    status, uid = r.Anticoll()
+
+    status, uid = r.MFRC522_Anticoll()
+
     if status == r.MI_OK and uid and len(uid) >= 4:
         return str(_uid_to_num(uid))
+
     return None
 
 

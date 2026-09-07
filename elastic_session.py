@@ -234,7 +234,14 @@ class ElasticTrainingSession(QWidget):
         self.stop_overlay.hide(); self._resume_all_timers()
 
     def _confirm_stop(self):
-        self.stop_overlay.hide(); self.workout_complete = True; self._stop_all_timers(); self.go_back()
+        self.stop_overlay.hide()
+        self.workout_complete = True
+
+        if hasattr(self, 'hardware') and self.hardware:
+            self.hardware.stop_elastic()
+
+        self._stop_all_timers()
+        self.go_back()
 
     def _pause_all_timers(self):
         self.training_timer.stop();
